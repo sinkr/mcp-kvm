@@ -8,10 +8,12 @@ adapter (software / BliKVM / PiKVM / ...).
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
+from mcp.types import ImageContent, TextContent
 
 from mcp_kvm import __version__
 from mcp_kvm.adapters import create_adapter
@@ -28,32 +30,37 @@ logging.basicConfig(
 _config = Config.from_env()
 _adapter = create_adapter(_config)
 
-mcp = FastMCP("mcp-kvm")
+mcp = MCPServer("mcp-kvm")
 
 
 # ── Tools ────────────────────────────────────────────────────────────────────
 
 
 @mcp.tool()
-async def take_screenshot() -> dict:
+async def take_screenshot() -> list[ImageContent | TextContent]:
     """Capture the current screen of the target computer.
 
-    Returns an image the AI can view directly. Use this before any other
-    action to see what is on screen.
-
-    Returns:
-        Object with:
-          - image: base64-encoded JPEG data
-          - mime_type: always "image/jpeg"
-          - width, height: image dimensions in pixels
+    Returns the screenshot as an inline MCP image plus its pixel dimensions
+    (matching the coordinate space expected by mouse_click / mouse_move).
     """
     shot = await _adapter.screenshot()
-    return {
-        "image": base64.b64encode(shot.data).decode("ascii"),
-        "mime_type": shot.mime_type,
-        "width": shot.width,
-        "height": shot.height,
-    }
+    return [
+        ImageContent(
+            type="image",
+            data=base64.b64encode(shot.data).decode("ascii"),
+            mime_type=shot.mime_type,
+        ),
+        TextContent(
+            type="text",
+            text=json.dumps(
+                {
+                    "width": shot.width,
+                    "height": shot.height,
+                    "mime_type": shot.mime_type,
+                }
+            ),
+        ),
+    ]
 
 
 @mcp.tool()
@@ -151,7 +158,10 @@ async def power_on() -> dict:
     Does NOT work with the software adapter.
     """
     if not _adapter.has_power_control:
-        return {"status": "error", "message": f"{_adapter.name} adapter does not support power control. Use a hardware KVM."}
+        return {
+            "status": "error",
+            "message": f"{_adapter.name} adapter does not support power control. Use a hardware KVM.",
+        }
     await _adapter.power_on()
     return {"status": "ok", "action": "power_on"}
 
@@ -164,7 +174,10 @@ async def power_off(force: bool = False) -> dict:
         force: False = short press (graceful shutdown). True = long press (force off, like holding the power button for 5 seconds).
     """
     if not _adapter.has_power_control:
-        return {"status": "error", "message": f"{_adapter.name} adapter does not support power control."}
+        return {
+            "status": "error",
+            "message": f"{_adapter.name} adapter does not support power control.",
+        }
     await _adapter.power_off(force=force)
     return {"status": "ok", "action": "power_off", "force": force}
 
@@ -177,7 +190,10 @@ async def reboot() -> dict:
     Requires a hardware KVM adapter with ATX control.
     """
     if not _adapter.has_power_control:
-        return {"status": "error", "message": f"{_adapter.name} adapter does not support power control."}
+        return {
+            "status": "error",
+            "message": f"{_adapter.name} adapter does not support power control.",
+        }
     await _adapter.reboot()
     return {"status": "ok", "action": "reboot"}
 
@@ -190,7 +206,10 @@ async def get_power_state() -> dict:
     Returns is_on (bool), led_power (bool), led_hdd (bool).
     """
     if not _adapter.has_power_control:
-        return {"status": "error", "message": f"{_adapter.name} adapter does not support power control."}
+        return {
+            "status": "error",
+            "message": f"{_adapter.name} adapter does not support power control.",
+        }
     state = await _adapter.get_power_state()
     return {"status": "ok", **state}
 
@@ -219,9 +238,7 @@ async def adapter_info() -> dict:
 
 def main() -> None:
     """Start the MCP server on stdio."""
-    logger.info(
-        "mcp-kvm v%s starting — adapter=%s", __version__, _adapter.name
-    )
+    logger.info("mcp-kvm v%s starting — adapter=%s", __version__, _adapter.name)
     mcp.run()
 
 

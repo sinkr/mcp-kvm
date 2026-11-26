@@ -58,12 +58,13 @@ async def test_take_screenshot():
     adapter = _make_adapter()
     with patch.object(srv, "_adapter", adapter):
         result = await srv.take_screenshot()
-        assert result["mime_type"] == "image/jpeg"
-        assert result["width"] == 1920
-        assert result["height"] == 1080
-        assert "image" in result  # base64 string
+        assert len(result) == 2
+        assert result[0].type == "image"
+        assert result[0].mime_type == "image/jpeg"
+        meta = json.loads(result[1].text)
+        assert meta["width"] == 1920
+        assert meta["height"] == 1080
         adapter.screenshot.assert_called_once()
-
 
 @pytest.mark.asyncio
 async def test_get_screen_size():

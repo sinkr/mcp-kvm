@@ -71,3 +71,44 @@ def test_unknown_adapter_raises():
     )
     with pytest.raises(ValueError, match="Unknown adapter"):
         create_adapter(cfg)
+
+
+def test_pikvm_px_to_hid_signed_range():
+    from mcp_kvm.adapters.pikvm import PiKVMAdapter
+
+    cfg = Config(
+        adapter="pikvm",
+        kvm_host="kvm.example.com",
+        kvm_user="admin",
+        kvm_password="secret",
+        kvm_verify_ssl=True,
+        screenshot_max_width=1600,
+        screenshot_quality=75,
+        kvm_keyboard_layout="en-us",
+        allow_destructive=False,
+    )
+    adapter = PiKVMAdapter(cfg)
+    adapter._screen_w = 1600
+    adapter._screen_h = 900
+    assert adapter._px_to_hid(0, 0) == (-32768, -32768)
+    assert adapter._px_to_hid(800, 450) == (0, 0)
+    assert adapter._px_to_hid(1600, 900) == (32767, 32767)
+
+
+def test_pikvm_always_uses_https_even_when_verify_false():
+    from mcp_kvm.adapters.pikvm import PiKVMAdapter
+
+    cfg = Config(
+        adapter="pikvm",
+        kvm_host="kvm.example.com",
+        kvm_user="admin",
+        kvm_password="secret",
+        kvm_verify_ssl=False,
+        screenshot_max_width=1600,
+        screenshot_quality=75,
+        kvm_keyboard_layout="en-us",
+        allow_destructive=False,
+    )
+    adapter = PiKVMAdapter(cfg)
+    assert adapter._base_url == "https://kvm.example.com"
+    assert adapter._verify is False
