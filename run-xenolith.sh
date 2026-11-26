@@ -5,13 +5,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ -z "${KVM_PASSWORD:-}" ]]; then
   if [[ "$(uname -s)" == "Darwin" ]]; then
-    KVM_PASSWORD="$(security find-generic-password -s kvm-xenolith-password -a admin -w)"
-  elif [[ -f "$HOME/.config/mcp-kvm/env" ]]; then
+    KVM_PASSWORD="$(security find-generic-password -s kvm-xenolith-password -a admin -w 2>/dev/null || true)"
+  fi
+  if [[ -z "${KVM_PASSWORD:-}" && -f "$HOME/.config/mcp-kvm/env" ]]; then
     # shellcheck disable=SC1091
     source "$HOME/.config/mcp-kvm/env"
   fi
 fi
-
 export KVM_PASSWORD
 export MCP_KVM_ADAPTER="${MCP_KVM_ADAPTER:-pikvm}"
 export KVM_HOST="${KVM_HOST:-kvm.xenolith.org}"
